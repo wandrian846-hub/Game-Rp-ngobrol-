@@ -699,6 +699,7 @@
   #chat-drawer {
     position: fixed;
     bottom: 70px;
+    transition: bottom 0.2s ease;
     left: 50%;
     transform: translateX(-50%);
     width: min(94vw, 410px);
@@ -1340,7 +1341,7 @@
     <span class="top-icon-box green">💐</span>
     <span class="top-icon-lbl">Hadiah</span>
   </button>
-  <button class="top-icon-btn" id="btn-open-mabar" title="Room Mabar (Maks. 10 Pemain)">
+  <button class="top-icon-btn" id="btn-open-mabar" title="Pemain Online">
     <span class="top-icon-box green">👥</span>
     <span class="top-icon-lbl" id="mabar-count-lbl">1/10</span>
   </button>
@@ -1475,6 +1476,18 @@
           <button class="btn-secondary" id="reset-vrm-player" style="width:auto; white-space:nowrap;">Reset Bawaan</button>
         </div>
         <div id="status-vrm-player" class="status-pill">Aktif: Anime Bawaan (Player)</div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn-secondary" id="btn-dl-my-vrm" style="font-size:11px; padding:7px;">⬇ Unduh Skin Saya (.vrm)</button>
+        </div>
+      </div>
+
+      <div class="upload-card" style="border-style:solid; border-color:rgba(120,230,170,0.5);">
+        <h3>🌐 Unduh &amp; Koleksi Skin Player Lain</h3>
+        <p>Skin VRM yang dibagikan pemain online otomatis bisa dilihat, dipakai, atau diunduh ke HP/PC (simpan di koleksi lokal).</p>
+        <div class="btn-row" style="margin-bottom:6px;">
+          <button class="btn-primary" id="btn-share-my-skin" style="font-size:11px; padding:7px; background:linear-gradient(135deg,#10b981,#059669);">📤 Bagikan Skin ke Room</button>
+        </div>
+        <div id="room-skin-list" style="font-size:11px; color:#d6daff;">Belum ada skin yang dibagikan / diunduh.</div>
       </div>
 
       <div class="upload-card" id="npc-vrm-card">
@@ -1681,8 +1694,8 @@
           <button class="btn-secondary" id="btn-preset-wave" style="font-size:10px; padding:6px;">Lambai</button>
         </div>
         <div class="btn-row">
-          <button class="btn-primary" id="btn-apply-pose-player">▶ Tes di Player</button>
-          <button class="btn-primary" id="btn-apply-pose-npc" style="background:linear-gradient(135deg,#7c6cff,#5140d6);">▶ Tes di NPC</button>
+          <button class="btn-primary" id="btn-apply-pose-player">▶ Pakai &amp; Kirim ke Semua</button>
+          <button class="btn-primary" id="btn-apply-pose-npc" style="display:none;">NPC</button>
         </div>
         <div class="btn-row">
           <button class="btn-secondary" id="btn-reset-pose">Reset KF</button>
@@ -1697,35 +1710,28 @@
   </div>
 </div>
 
-<!-- MODAL: Room Mabar (Maks. 10 Pemain) -->
+<!-- MODAL: Pemain Online (Tanpa Room / Langsung Ketemu) -->
 <div class="modal-backdrop" id="modal-mabar">
   <div class="modal-card">
     <div class="modal-header">
-      <h2>👥 Room Mabar (Maks. 10 Pemain)</h2>
+      <h2>👥 Pemain Online (<span id="mabar-modal-count">1</span>/10)</h2>
       <button class="close-btn" data-close="modal-mabar">✕</button>
     </div>
     <div class="modal-body">
       <div class="info-box">
-        <b>Mode Mabar Online (PeerJS WebRTC · Tanpa Server Sendiri):</b> sekarang bisa mabar &amp; chat <b>lintas HP/jaringan internet</b> hingga <b>10 pemain</b> cukup lewat link <code>?room=KODE</code> atau kode room yang sama!<br>
-        <div id="p2p-status" class="status-pill" style="margin-top:6px;">Menyiapkan koneksi online...</div>
+        <b>Langsung Main &amp; Ketemu Online:</b> siapa pun yang membuka game ini di HP Android atau browser mana pun otomatis terhubung ke dunia yang sama — tanpa buat room atau kode server!<br>
+        <div id="p2p-status" class="status-pill" style="margin-top:6px;">Menghubungkan online...</div>
       </div>
       <div class="field">
-        <label><span>Nama Kamu di Room</span></label>
+        <label><span>Nama Kamu</span></label>
         <input type="text" id="input-player-name" value="Kamu" maxlength="16">
       </div>
-      <div class="field">
-        <label><span>Kode Room</span></label>
-        <input type="text" id="input-room-code" value="SAKURA-01" maxlength="16">
-      </div>
       <div class="btn-row">
-        <button class="btn-primary" id="btn-create-room">➕ Buat Room Baru</button>
-        <button class="btn-secondary" id="btn-join-room">🔗 Gabung Room</button>
-      </div>
-      <div class="btn-row" style="margin-top:6px;">
-        <button class="btn-secondary" id="btn-copy-room-link">📋 Salin Link Room (?room=...)</button>
+        <button class="btn-primary" id="btn-save-online-name">✓ Simpan Nama</button>
+        <button class="btn-secondary" id="btn-reconnect-online">↻ Sambung Ulang</button>
       </div>
       <div style="margin-top:12px;">
-        <div style="font-size:11px; font-weight:700; color:#ffd6e6; margin-bottom:6px;">Pemain di Room (<span id="mabar-modal-count">1</span>/10):</div>
+        <div style="font-size:11px; font-weight:700; color:#ffd6e6; margin-bottom:6px;">Pemain Online Saat Ini:</div>
         <div id="mabar-player-list" class="info-box" style="margin-bottom:0;"></div>
       </div>
     </div>
@@ -1793,6 +1799,20 @@
   </div>
 </div>
 
+<script id="sakura-err-trap">
+window.addEventListener('error', function(e) {
+  try {
+    var b = document.getElementById('sakura-err-box');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'sakura-err-box';
+      b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:rgba(153,27,27,0.94);color:#fff;font:12px/1.35 system-ui,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #fca5a5;';
+      document.body.appendChild(b);
+    }
+    b.textContent = '⚠️ Error: ' + (e.message || e.error || 'Unknown') + (e.lineno ? ' (baris ' + e.lineno + ')' : '');
+  } catch(_) {}
+});
+</script>
 <script>
 (() => {
   'use strict';
@@ -1804,7 +1824,7 @@
     coins: 800,
     playerName: 'Kamu',
     region: 'ID',
-    roomCode: 'ID-SAKURA',
+    roomCode: 'GLOBAL',
     ktp: {
       nik: 'SKR-' + Math.floor(100000 + Math.random() * 899999),
       name: 'Kamu',
@@ -1826,6 +1846,7 @@
     sprinting: false,
     camMode: 0, // 0: belakang, 1: depan, 2: dekat romantis
     weather: 'day',
+    map: 'jakarta',
     quality: 'low',
     armDropDeg: 0,
     poseEditing: false,
@@ -1875,8 +1896,9 @@
       if (Array.isArray(d.customEmotes)) state.customEmotes = d.customEmotes;
       if (typeof d.mood === 'string') state.mood = d.mood;
       if (typeof d.moodEmoji === 'string') state.moodEmoji = d.moodEmoji;
-      if (typeof d.region === 'string') { state.region = d.region; state.roomCode = d.region + '-SAKURA'; }
+      if (typeof d.region === 'string') { state.region = d.region; }
       if (typeof d.weather === 'string') state.weather = d.weather;
+      if (typeof d.map === 'string') state.map = d.map;
       if (typeof d.armDropDeg === 'number') state.armDropDeg = d.armDropDeg;
       if (Array.isArray(d.keyframes) && d.keyframes.length > 0) state.keyframes = d.keyframes;
       if (Array.isArray(d.playerPos) || Array.isArray(d.npcPos)) {
@@ -1895,6 +1917,7 @@
         npcName: state.npcName,
         region: state.region,
         weather: state.weather,
+      map: state.map,
         armDropDeg: state.armDropDeg,
         customEmotes: state.customEmotes,
         keyframes: state.keyframes,
@@ -2248,344 +2271,285 @@
     return tex;
   }
 
-  // Wide Park Grass Ground
-  const groundMat = new THREE.MeshLambertMaterial({ map: makeGrassTexture() });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  scene.add(ground);
+  const MAP_META = {
+    jakarta: { name: 'Kota Jakarta', short: 'Jakarta', icon: '🏙️', spawn: [0, 0, 21] }
+  };
 
-  // Main Paved Walkway (like the photo, subtle HD sheen)
-  const walkwayMat = new THREE.MeshStandardMaterial({ map: makeTileTexture(), roughness: 0.72, metalness: 0.06 });
-  const walkway = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 92), walkwayMat);
-  walkway.rotation.x = -Math.PI / 2;
-  walkway.position.set(0, 0.03, -6);
-  scene.add(walkway);
+  // Dummy hidden sakuraMapGroup kept so legacy references never error
+  const sakuraMapGroup = new THREE.Group();
+  sakuraMapGroup.visible = false;
 
-  // Cross plaza path (for wide map exploration)
-  const crossPathMat = new THREE.MeshLambertMaterial({ color: 0xb7aca7 });
-  const crossPath = new THREE.Mesh(new THREE.PlaneGeometry(76, 8), crossPathMat);
-  crossPath.rotation.x = -Math.PI / 2;
-  crossPath.position.set(0, 0.025, 2);
-  scene.add(crossPath);
+  // =========================================================
+  // MAP 1: KOTA JAKARTA (BUNDARAN HI) — DEFAULT SPAWN
+  // =========================================================
+  const jakartaMapGroup = new THREE.Group();
+  scene.add(jakartaMapGroup);
 
-  // School Building Front Plaza
-  const plaza = new THREE.Mesh(new THREE.PlaneGeometry(54, 16), crossPathMat);
-  plaza.rotation.x = -Math.PI / 2;
-  plaza.position.set(0, 0.028, -32);
-  scene.add(plaza);
+  function makeJakartaRoadTex() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const g = c.getContext('2d');
+    // Textured lush green city park base
+    g.fillStyle = '#2d5a31'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 2400; i++) {
+      const rnd = i % 4;
+      g.fillStyle = rnd === 0 ? 'rgba(92,152,78,0.28)' : rnd === 1 ? 'rgba(26,56,28,0.32)' : rnd === 2 ? 'rgba(68,118,58,0.24)' : 'rgba(210,225,180,0.08)';
+      g.fillRect(Math.random() * 512, Math.random() * 512, 2 + (i % 3), 3 + (i % 3));
+    }
+    // Wide tiled pedestrian sidewalk aprons along boulevards
+    g.fillStyle = '#9aa3af';
+    g.fillRect(202, 0, 108, 512);
+    g.fillRect(0, 202, 512, 108);
+    g.strokeStyle = 'rgba(55,65,81,0.28)'; g.lineWidth = 1;
+    for (let p = 0; p < 512; p += 16) {
+      g.beginPath(); g.moveTo(202, p); g.lineTo(310, p); g.stroke();
+      g.beginPath(); g.moveTo(p, 202); g.lineTo(p, 310); g.stroke();
+    }
+    // Asphalt cross boulevards with fine grain
+    g.fillStyle = '#333945';
+    g.fillRect(218, 0, 76, 512);
+    g.fillRect(0, 218, 512, 76);
+    for (let i = 0; i < 1600; i++) {
+      const rx = Math.random() * 76, ry = Math.random() * 512;
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.075)';
+      g.fillRect(218 + rx, ry, 2, 2);
+      g.fillRect(ry, 218 + rx, 2, 2);
+    }
+    // Curb borders
+    g.fillStyle = '#d1d5db';
+    g.fillRect(215, 0, 3, 512); g.fillRect(294, 0, 3, 512);
+    g.fillRect(0, 215, 512, 3); g.fillRect(0, 294, 512, 3);
+    // Dashed lane markings
+    g.fillStyle = 'rgba(248,250,252,0.72)';
+    for (let i = 0; i < 512; i += 28) {
+      if (i > 160 && i < 352) continue;
+      g.fillRect(254, i, 4, 14);
+      g.fillRect(i, 254, 14, 4);
+    }
+    // Crosswalk zebra stripes at all 4 boulevard approaches
+    for (let s = 0; s < 6; s++) {
+      const off = 223 + s * 11.5;
+      g.fillRect(off, 162, 7, 16);
+      g.fillRect(off, 334, 7, 16);
+      g.fillRect(162, off, 16, 7);
+      g.fillRect(334, off, 16, 7);
+    }
+    // Roundabout tiled plaza apron & asphalt ring
+    g.beginPath(); g.arc(256, 256, 102, 0, Math.PI * 2); g.fillStyle = '#9ca3af'; g.fill();
+    g.beginPath(); g.arc(256, 256, 102, 0, Math.PI * 2); g.strokeStyle = 'rgba(55,65,81,0.35)'; g.lineWidth = 2; g.stroke();
+    g.beginPath(); g.arc(256, 256, 86, 0, Math.PI * 2); g.fillStyle = '#313744'; g.fill();
+    // Subtle asphalt speckle on roundabout ring
+    for (let i = 0; i < 700; i++) {
+      const a = Math.random() * Math.PI * 2, r = 57 + Math.random() * 28;
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.06)';
+      g.fillRect(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, 2, 2);
+    }
+    g.beginPath(); g.arc(256, 256, 72, 0, Math.PI * 2); g.strokeStyle = 'rgba(248,250,252,0.45)'; g.lineWidth = 2; g.setLineDash([10, 10]); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.arc(256, 256, 56, 0, Math.PI * 2); g.fillStyle = '#64748b'; g.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    return tex;
+  }
 
-  // Stone curbs along main walkway
-  const curbMat = new THREE.MeshLambertMaterial({ color: 0x6f6868 });
-  [-5.9, 5.9].forEach(x => {
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 92), curbMat);
-    curb.position.set(x, 0.08, -6);
-    scene.add(curb);
-  });
+  function makeSkyscraperTex(baseHex, winLitA, winLitB, rows = 18, cols = 8) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+    const g = c.getContext('2d');
+    g.fillStyle = baseHex; g.fillRect(0, 0, 256, 512);
+    const padX = 256 / cols, padY = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        const rnd = Math.random();
+        g.fillStyle = rnd > 0.52 ? winLitA : (rnd > 0.28 ? winLitB : 'rgba(15,23,42,0.85)');
+        g.fillRect(col * padX + 4, r * padY + 4, padX - 8, padY - 7);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
 
-  // Japanese School Building (matching the photo at the end of walkway)
-  const schoolGroup = new THREE.Group();
-  const wallMat = new THREE.MeshLambertMaterial({ color: 0xe6e8f0 });
-  const trimMat = new THREE.MeshLambertMaterial({ color: 0x8b95ad });
-  const winGlowMat = new THREE.MeshBasicMaterial({ color: 0x9ed4ff });
-  const winDimMat = new THREE.MeshBasicMaterial({ color: 0x7fb4e8 });
-
-  const mainBody = new THREE.Mesh(new THREE.BoxGeometry(46, 13.5, 11), wallMat);
-  mainBody.position.set(0, 6.75, -44);
-  schoolGroup.add(mainBody);
-
-  // Roof parapet
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(47.4, 1.1, 11.8), trimMat);
-  roof.position.set(0, 14, -44);
-  schoolGroup.add(roof);
-
-  // Center clock tower bump
-  const clockTower = new THREE.Mesh(new THREE.BoxGeometry(9.5, 3.6, 11.4), wallMat);
-  clockTower.position.set(0, 15.2, -44);
-  schoolGroup.add(clockTower);
-
-  // Glowing Round Clock
-  const clockFace = new THREE.Mesh(
-    new THREE.CircleGeometry(2.05, 24),
-    new THREE.MeshBasicMaterial({ map: makeClockTexture() })
+  const jktGround = new THREE.Mesh(
+    new THREE.PlaneGeometry(340, 340),
+    new THREE.MeshStandardMaterial({ map: makeJakartaRoadTex(), roughness: 0.88, metalness: 0.04 })
   );
-  clockFace.position.set(0, 13.2, -38.4);
-  schoolGroup.add(clockFace);
+  jktGround.rotation.x = -Math.PI / 2;
+  jakartaMapGroup.add(jktGround);
 
-  // Entrance canopy & dark doorway
-  const canopy = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.65, 3.2), trimMat);
-  canopy.position.set(0, 4.3, -37.2);
-  schoolGroup.add(canopy);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.2, 0.5), new THREE.MeshBasicMaterial({ color: 0x20273b }));
-  door.position.set(0, 2.1, -38.3);
-  schoolGroup.add(door);
+  // Bundaran HI Central Fountain Pool
+  const hiRim = new THREE.Mesh(
+    new THREE.CylinderGeometry(11.4, 12.1, 0.85, 36),
+    new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
+  );
+  hiRim.position.y = 0.42; jakartaMapGroup.add(hiRim);
 
-  // Windows grid
-  for (let row = 0; row < 3; row++) {
-    for (let col = -9; col <= 9; col++) {
-      if (row === 0 && Math.abs(col) <= 2) continue;
-      if (col === 0 && row === 2) continue;
-      const lit = ((row * 7 + col * 3 + 20) % 5) < 2;
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.9), lit ? winGlowMat : winDimMat);
-      w.position.set(col * 2.25, 2.6 + row * 3.8, -38.42);
-      schoolGroup.add(w);
-    }
-  }
-  scene.add(schoolGroup);
+  const hiWater = new THREE.Mesh(
+    new THREE.CircleGeometry(10.6, 36),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.16, metalness: 0.28, transparent: true, opacity: 0.9 })
+  );
+  hiWater.rotation.x = -Math.PI / 2; hiWater.position.y = 0.88;
+  jakartaMapGroup.add(hiWater);
 
-  // Background silhouette buildings for wider city depth
-  const bgMat = new THREE.MeshLambertMaterial({ color: 0x99b3d6 });
-  const bgCoords = [[-48, -36, 14, 18], [50, -34, 16, 20], [-56, 26, 12, 14], [58, 28, 14, 16]];
-  bgCoords.forEach(([x, z, w, h]) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 10), bgMat);
-    b.position.set(x, h / 2, z);
-    scene.add(b);
+  // Inner Monument Island + Selamat Datang Obelisk
+  const hiBase = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.8, 3.6, 1.3, 20),
+    new THREE.MeshLambertMaterial({ color: 0xf1f5f9 })
+  );
+  hiBase.position.y = 0.9; jakartaMapGroup.add(hiBase);
+
+  const hiSpire = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.42, 1.15, 11.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.2, emissive: 0xfff7ed, emissiveIntensity: 0.18 })
+  );
+  hiSpire.position.y = 6.9; jakartaMapGroup.add(hiSpire);
+
+  const hiTop = new THREE.Mesh(
+    new THREE.SphereGeometry(0.62, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+  );
+  hiTop.position.y = 12.8; jakartaMapGroup.add(hiTop);
+
+  // Fountain mist/glow ring
+  const hiGlow = new THREE.Mesh(
+    new THREE.RingGeometry(3.8, 5.2, 32),
+    new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+  );
+  hiGlow.rotation.x = -Math.PI / 2; hiGlow.position.y = 0.92;
+  jakartaMapGroup.add(hiGlow);
+
+  // Modern Jakarta Skyscrapers ringing the skyline (wide & lightweight!)
+  const jktTowers = [
+    [-46, -42, 18, 48, 16, '#334155', '#fef3c7', '#93c5fd'],
+    [-20, -68, 22, 56, 18, '#1e293b', '#e0f2fe', '#fde68a'],
+    [18, -70, 20, 62, 18, '#3f3f46', '#bae6fd', '#fcd34d'],
+    [52, -48, 24, 52, 20, '#1f2937', '#fef08a', '#93c5fd'],
+    [76, -12, 18, 38, 22, '#27272a', '#e2e8f0', '#fde68a'],
+    [-74, -10, 20, 42, 18, '#334155', '#bfdbfe', '#fef3c7'],
+    [-64, 38, 22, 36, 18, '#1e293b', '#fde68a', '#93c5fd'],
+    [68, 42, 20, 44, 18, '#2d3748', '#bae6fd', '#fed7aa'],
+    [-28, 72, 20, 34, 16, '#334155', '#fef3c7', '#cbd5e1'],
+    [28, 74, 22, 40, 16, '#1e293b', '#93c5fd', '#fde68a']
+  ];
+  jktTowers.forEach(([x, z, w, h, d, bcol, la, lb]) => {
+    const tMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshLambertMaterial({ map: makeSkyscraperTex(bcol, la, lb) })
+    );
+    tMesh.position.set(x, h / 2, z);
+    jakartaMapGroup.add(tMesh);
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.45, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    beacon.position.set(x, h + 0.8, z);
+    jakartaMapGroup.add(beacon);
   });
 
-  // Realistic Yet Super Lightweight Sakura Tree System (Procedural Cherry Bark + Alpha-Cutout Blossom Sprigs)
-  function makeBarkTexture() {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#4a332d';
-    ctx.fillRect(0, 0, 128, 256);
-    for (let i = 0; i < 45; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(32,20,18,0.45)' : 'rgba(120,86,76,0.28)';
-      ctx.fillRect(Math.random() * 128, Math.random() * 256, 2 + Math.random() * 3, 28 + Math.random() * 55);
-    }
-    // Characteristic horizontal cherry bark lenticels
-    ctx.fillStyle = 'rgba(148,108,96,0.34)';
-    for (let y = 12; y < 250; y += 16) {
-      ctx.fillRect(Math.random() * 90, y + (Math.random() - 0.5) * 6, 18 + Math.random() * 26, 2);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
+  // Classic Blue-Roof Civic Building on right side (matching photo!)
+  const civic = new THREE.Group();
+  const cWall = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 18), new THREE.MeshLambertMaterial({ map: makeSkyscraperTex('#e2e8f0', '#fef08a', '#94a3b8', 4, 8) }));
+  cWall.position.y = 5; civic.add(cWall);
+  const cRoof = new THREE.Mesh(new THREE.ConeGeometry(16.5, 5.2, 4), new THREE.MeshLambertMaterial({ color: 0x1e3a8a }));
+  cRoof.rotation.y = Math.PI / 4; cRoof.scale.set(1.15, 1, 0.85); cRoof.position.y = 12.6;
+  civic.add(cRoof);
+  civic.position.set(42, 0, 12);
+  jakartaMapGroup.add(civic);
+
+  // Warm Golden Streetlamps around Bundaran HI & Sudirman avenues
+  const jktPoleMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+  const jktBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+  const lampPositions = [];
+  for (let a = 0; a < 10; a++) {
+    const ang = (a / 10) * Math.PI * 2;
+    lampPositions.push([Math.cos(ang) * 18.5, Math.sin(ang) * 18.5]);
   }
+  [-38, -28, 28, 38].forEach(d => {
+    lampPositions.push([-12.5, d], [12.5, d], [d, -12.5], [d, 12.5]);
+  });
+  lampPositions.forEach(([x, z]) => {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 4.9, 6), jktPoleMat);
+    pole.position.set(x, 2.45, z); jakartaMapGroup.add(pole);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 8), jktBulbMat);
+    bulb.position.set(x, 5.05, z); jakartaMapGroup.add(bulb);
+  });
 
-  function makeSakuraFoliageTexture() {
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, 256, 256);
-
-    // Delicate dark twigs radiating inside the cluster
-    ctx.strokeStyle = 'rgba(72, 46, 44, 0.72)';
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-      const len = 55 + Math.random() * 52;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(128, 128);
-      ctx.lineTo(128 + Math.cos(a) * len, 128 + Math.sin(a) * len);
-      ctx.stroke();
-    }
-
-    // Hundreds of overlapping 5-petal sakura blossoms
-    const palettes = [
-      ['#fff5f8', '#ffd2e1'],
-      ['#ffeef4', '#ffbfd4'],
-      ['#ffdbe8', '#f598b7'],
-      ['#fff9fb', '#ffc4d9']
-    ];
-    for (let i = 0; i < 165; i++) {
-      const rad = Math.pow(Math.random(), 0.7) * 98;
-      const ang = Math.random() * Math.PI * 2;
-      const cx = 128 + Math.cos(ang) * rad;
-      const cy = 128 + Math.sin(ang) * rad;
-      const r = 7 + Math.random() * 9;
-      const pal = palettes[i % palettes.length];
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.random() * Math.PI * 2);
-      // 5 soft petals
-      for (let p = 0; p < 5; p++) {
-        ctx.save();
-        ctx.rotate((p * Math.PI * 2) / 5);
-        const grad = ctx.createRadialGradient(0, -r * 0.4, 1, 0, -r * 0.4, r);
-        grad.addColorStop(0, pal[0]);
-        grad.addColorStop(1, pal[1]);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.ellipse(0, -r * 0.52, r * 0.38, r * 0.58, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-      // Blossom center dot
-      ctx.fillStyle = '#e56b96';
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+  // Realistic Lightweight City Park Trees (alpha-cutout leaf clusters + bark texture)
+  function makeBarkTex() {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#5c4033'; g.fillRect(0, 0, 64, 128);
+    for (let i = 0; i < 160; i++) {
+      g.fillStyle = i % 2 ? 'rgba(40,26,18,0.4)' : 'rgba(130,98,72,0.22)';
+      g.fillRect(Math.random() * 64, Math.random() * 128, 3, 10 + (i % 8));
     }
     const tex = new THREE.CanvasTexture(c);
     tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
-
-  const barkTex = makeBarkTexture();
-  const trunkMat = new THREE.MeshLambertMaterial({ map: barkTex });
-  const blossomTex = makeSakuraFoliageTexture();
-  const foliageGeo = new THREE.PlaneGeometry(3.2, 3.0);
-  const foliageMatLight = new THREE.MeshLambertMaterial({
-    map: blossomTex,
-    alphaTest: 0.24,
-    side: THREE.DoubleSide,
-    color: 0xfff5f9,
-    emissive: 0x3d1c28,
-    emissiveIntensity: 0.22
-  });
-  const foliageMatWarm = new THREE.MeshLambertMaterial({
-    map: blossomTex,
-    alphaTest: 0.24,
-    side: THREE.DoubleSide,
-    color: 0xffd1e2,
-    emissive: 0x381725,
-    emissiveIntensity: 0.18
-  });
-  const swayingCrowns = [];
-
-  function createSakuraTree(x, z, scale = 1) {
-    const g = new THREE.Group();
-
-    // Slightly leaning main trunk
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.19 * scale, 0.38 * scale, 3.6 * scale, 7), trunkMat);
-    trunk.position.y = 1.8 * scale;
-    trunk.rotation.z = (Math.random() - 0.5) * 0.08;
-    g.add(trunk);
-
-    // Root flare for grounded look
-    const flare = new THREE.Mesh(new THREE.CylinderGeometry(0.38 * scale, 0.56 * scale, 0.5 * scale, 7), trunkMat);
-    flare.position.y = 0.25 * scale;
-    g.add(flare);
-
-    // Spreading main branches
-    const branchDefs = [
-      [0.85, 3.9, 0.2, 0.55, -0.78, 2.7],
-      [-0.8, 3.85, 0.4, -0.48, 0.72, 2.6],
-      [0.15, 4.0, -0.82, -0.72, -0.1, 2.5],
-      [-0.25, 4.2, 0.75, 0.65, 0.18, 2.3]
-    ];
-    const crown = new THREE.Group();
-    crown.position.y = 0;
-
-    branchDefs.forEach(([bx, by, bz, rx, rz, len], idx) => {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.075 * scale, 0.16 * scale, len * scale, 6), trunkMat);
-      b.position.set(bx * scale, by * scale, bz * scale);
-      b.rotation.set(rx, 0, rz);
-      g.add(b);
-
-      // Crossed layered blossom cards at each branch tip (looks full from every angle!)
-      const tipX = bx * 1.68 * scale;
-      const tipY = (by + 0.72 + (idx % 2) * 0.35) * scale;
-      const tipZ = bz * 1.68 * scale;
-      for (let c = 0; c < 3; c++) {
-        const card = new THREE.Mesh(foliageGeo, (idx + c) % 2 === 0 ? foliageMatLight : foliageMatWarm);
-        const s = (0.95 + Math.random() * 0.38) * scale;
-        card.scale.set(s, s * 0.92, s);
-        card.position.set(
-          tipX + (Math.random() - 0.5) * 0.65 * scale,
-          tipY + (Math.random() - 0.5) * 0.48 * scale,
-          tipZ + (Math.random() - 0.5) * 0.65 * scale
-        );
-        card.rotation.set((Math.random() - 0.5) * 0.65, (c * Math.PI) / 3 + Math.random() * 0.4, (Math.random() - 0.5) * 0.35);
-        crown.add(card);
-      }
-    });
-
-    // Top crown filler clusters for natural Japanese Somei Yoshino umbrella silhouette
-    for (let c = 0; c < 4; c++) {
-      const card = new THREE.Mesh(foliageGeo, c % 2 === 0 ? foliageMatLight : foliageMatWarm);
-      const s = (1.12 + Math.random() * 0.32) * scale;
-      card.scale.set(s, s * 0.85, s);
-      card.position.set((Math.random() - 0.5) * 1.1 * scale, (5.6 + Math.random() * 0.65) * scale, (Math.random() - 0.5) * 1.1 * scale);
-      card.rotation.set((Math.random() - 0.5) * 0.55, (c * Math.PI) / 4, (Math.random() - 0.5) * 0.25);
-      crown.add(card);
+  function makeLeafClusterTex() {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 128, 128);
+    const cols = ['#1b4d2e', '#246b38', '#338842', '#49a34c', '#63ba58'];
+    for (let i = 0; i < 42; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * 38;
+      const lx = 64 + Math.cos(a) * r;
+      const ly = 64 + Math.sin(a) * r;
+      g.save();
+      g.translate(lx, ly);
+      g.rotate(Math.random() * Math.PI);
+      g.fillStyle = cols[i % cols.length];
+      g.beginPath();
+      g.ellipse(0, 0, 14 + Math.random() * 8, 8 + Math.random() * 5, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
     }
-
-    g.add(crown);
-    g.position.set(x, 0, z);
-    g.rotation.y = Math.random() * Math.PI * 2;
-    scene.add(g);
-    swayingCrowns.push({ grp: crown, phase: Math.random() * Math.PI * 2 });
+    const tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
   }
 
-  // Avenue of Sakura trees lining the walkway (exact photo composition)
-  for (let z = -30; z <= 32; z += 9.5) {
-    createSakuraTree(-8.4, z, 0.95 + Math.random() * 0.25);
-    createSakuraTree(8.4, z, 0.95 + Math.random() * 0.25);
-  }
-  // Extra sakura groves across the wide map
-  [[-22, -16], [-32, -8], [-26, 16], [-18, 28], [22, -16], [32, -10], [26, 16], [19, 28], [-34, 12], [35, 14]].forEach(([x, z]) => {
-    createSakuraTree(x, z, 0.9 + Math.random() * 0.35);
+  const jktBarkMat = new THREE.MeshLambertMaterial({ map: makeBarkTex() });
+  const jktCanopyMat = new THREE.MeshLambertMaterial({ map: makeLeafClusterTex(), alphaTest: 0.25, side: THREE.DoubleSide });
+  const jktTreeGeo = new THREE.PlaneGeometry(4.4, 4.0);
+  [
+    [-25, 22], [-30, 18], [-22, -26], [-32, -22],
+    [24, -26], [32, -22], [25, 24], [-18, 36], [18, 36],
+    [-40, 2], [40, -18], [-2, -38], [8, -42],
+    [-26, 2], [26, -2], [-22, 16], [22, 16]
+  ].forEach(([x, z], idx) => {
+    const tg = new THREE.Group();
+    const h = 3.2 + (idx % 3) * 0.5;
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, h, 7), jktBarkMat);
+    tr.position.y = h * 0.5; tg.add(tr);
+    // 4 lightweight crossed/layered leaf-cluster cards for soft realistic 3D volume
+    const crownY = h + 1.35;
+    [0, Math.PI / 4, Math.PI / 2, (Math.PI * 3) / 4].forEach((ry, k) => {
+      const card = new THREE.Mesh(jktTreeGeo, jktCanopyMat);
+      card.position.set((k % 2 ? 0.15 : -0.15), crownY + (k === 1 ? 0.45 : k === 3 ? -0.2 : 0), 0);
+      card.rotation.y = ry;
+      card.rotation.x = (k % 2 ? 0.22 : -0.18);
+      tg.add(card);
+    });
+    const topCard = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 3.8), jktCanopyMat);
+    topCard.rotation.x = -Math.PI / 2;
+    topCard.position.y = crownY + 1.25;
+    tg.add(topCard);
+    tg.position.set(x, 0, z);
+    tg.rotation.y = (idx * 1.1) % 6.28;
+    jakartaMapGroup.add(tg);
   });
 
-  // Wooden Park Benches
-  const woodMat = new THREE.MeshLambertMaterial({ color: 0x7a5036 });
-  const ironMat = new THREE.MeshLambertMaterial({ color: 0x262936 });
-  const benchPositions = [];
-  function createBench(x, z, rotY) {
-    const g = new THREE.Group();
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.72), woodMat);
-    seat.position.y = 0.52;
-    g.add(seat);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.65, 0.12), woodMat);
-    back.position.set(0, 0.95, -0.32);
-    back.rotation.x = -0.15;
-    g.add(back);
-    [-1.0, 1.0].forEach(lx => {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.6), ironMat);
-      leg.position.set(lx, 0.26, 0);
-      g.add(leg);
-    });
-    g.position.set(x, 0, z);
-    g.rotation.y = rotY;
-    scene.add(g);
-    benchPositions.push({ x, z });
-  }
-  for (let z = -22; z <= 24; z += 11) {
-    createBench(-6.6, z, Math.PI / 2);
-    createBench(6.6, z, -Math.PI / 2);
-  }
+  // Jakarta Ambient Warm Pool Light
+  const jktLight = new THREE.PointLight(0xffcf87, 0.9, 65);
+  jktLight.position.set(0, 14, 0);
+  jakartaMapGroup.add(jktLight);
 
-  // Streetlamps casting warm sakura glow
-  const lampGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe6b3 });
-  function createLamp(x, z) {
-    const g = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 4.9, 6), ironMat);
-    pole.position.y = 2.45;
-    g.add(pole);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), lampGlowMat);
-    bulb.position.y = 5.0;
-    g.add(bulb);
-    g.position.set(x, 0, z);
-    scene.add(g);
+  function applyMap() {
+    state.map = 'jakarta';
+    jakartaMapGroup.visible = true;
+    if (typeof petalSystem !== 'undefined' && petalSystem) petalSystem.visible = false;
   }
-  for (let z = -24; z <= 24; z += 16) {
-    createLamp(-6.8, z - 4.5);
-    createLamp(6.8, z - 4.5);
-  }
-
-  // Fountain Plaza (east side of wide map)
-  const fountainGroup = new THREE.Group();
-  const stoneMat = new THREE.MeshLambertMaterial({ color: 0x9aa3b2 });
-  const waterMat = new THREE.MeshLambertMaterial({ color: 0x3b8eea, transparent: true, opacity: 0.8 });
-  const basin = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.8, 0.75, 16), stoneMat);
-  basin.position.y = 0.375;
-  fountainGroup.add(basin);
-  const water = new THREE.Mesh(new THREE.CircleGeometry(4.1, 16), waterMat);
-  water.rotation.x = -Math.PI / 2;
-  water.position.y = 0.77;
-  fountainGroup.add(water);
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 2.5, 10), stoneMat);
-  pillar.position.y = 1.6;
-  fountainGroup.add(pillar);
-  const spout = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), new THREE.MeshBasicMaterial({ color: 0xc2e9ff, transparent: true, opacity: 0.75 }));
-  spout.position.y = 3.0;
-  fountainGroup.add(spout);
-  fountainGroup.position.set(24, 0, 2);
-  scene.add(fountainGroup);
 
   // Night Stars (lightweight Points)
   const starGeo = new THREE.BufferGeometry();
@@ -2617,9 +2581,7 @@
       scene.fog.color.set(0xd8eeff); scene.fog.density = 0.0042;
       hemiLight.color.set(0xcbe8ff); hemiLight.groundColor.set(0x7cb369); hemiLight.intensity = 1.05;
       dirLight.color.set(0xfff4d6); dirLight.intensity = 1.18;
-      wallMat.color.set(0xe6e8f0); trimMat.color.set(0x8b95ad);
-      winGlowMat.color.set(0x9ed4ff); winDimMat.color.set(0x7fb4e8);
-      bgMat.color.set(0x99b3d6);
+      if (typeof jktLight !== 'undefined') jktLight.intensity = 0.45;
       sunGroup.visible = true; cloudGroup.visible = true;
       starField.visible = false; moon.visible = false;
       warmPool1.intensity = 0.35; warmPool2.intensity = 0.3; warmPool3.intensity = 0.3;
@@ -2631,9 +2593,7 @@
       scene.fog.color.set(0xffb88c); scene.fog.density = 0.0052;
       hemiLight.color.set(0xffb7a1); hemiLight.groundColor.set(0x523447); hemiLight.intensity = 0.92;
       dirLight.color.set(0xffaa66); dirLight.intensity = 1.05;
-      wallMat.color.set(0xc9b4bc); trimMat.color.set(0x6b5b73);
-      winGlowMat.color.set(0xffdc9c); winDimMat.color.set(0x8c7ca0);
-      bgMat.color.set(0x6b5778);
+      if (typeof jktLight !== 'undefined') jktLight.intensity = 0.95;
       sunGroup.visible = true; cloudGroup.visible = true;
       starField.visible = false; moon.visible = false;
       warmPool1.intensity = 0.85; warmPool2.intensity = 0.7; warmPool3.intensity = 0.7;
@@ -2645,9 +2605,7 @@
       scene.fog.color.set(0x131d46); scene.fog.density = 0.0072;
       hemiLight.color.set(0x88a8ff); hemiLight.groundColor.set(0x4b2f45); hemiLight.intensity = 0.9;
       dirLight.color.set(0xc2d4ff); dirLight.intensity = 0.78;
-      wallMat.color.set(0x5c667d); trimMat.color.set(0x3f475c);
-      winGlowMat.color.set(0xffe4b5); winDimMat.color.set(0x4b5c82);
-      bgMat.color.set(0x283254);
+      if (typeof jktLight !== 'undefined') jktLight.intensity = 1.5;
       sunGroup.visible = false; cloudGroup.visible = false;
       starField.visible = true; moon.visible = true;
       warmPool1.intensity = 1.25; warmPool2.intensity = 0.95; warmPool3.intensity = 1.0;
@@ -2678,6 +2636,7 @@
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({ color: 0xffc8dc, size: 0.28, transparent: true, opacity: 0.85 });
     petalSystem = new THREE.Points(geo, mat);
+    petalSystem.visible = false;
     scene.add(petalSystem);
   }
   buildPetals(120);
@@ -2803,7 +2762,8 @@
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.64, 7), skinMat);
       leg.position.y = -0.32;
       p.add(leg);
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.26), ironMat);
+      const shoeMat = new THREE.MeshLambertMaterial({ color: 0x2c3242 });
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.26), shoeMat);
       shoe.position.set(0, -0.66, 0.05);
       p.add(shoe);
       root.add(p);
@@ -2889,6 +2849,9 @@
       const buf = preloaded ? preloaded.data : await file.arrayBuffer();
       if (!preloaded) {
         saveVrmSkin(isNpc ? 'npc' : 'player', fileName, buf);
+      }
+      if (!isNpc) {
+        currentPlayerVrm = { name: fileName, data: buf.slice(0) };
       }
       file = { name: fileName };
       const boneMap = await extractVrmBoneMap(buf);
@@ -3319,11 +3282,18 @@
       spawnHearts(type === 'intimate' ? 12 : 8);
       sfxHeart();
 
-      const actTxt = type === 'hug' ? '🫂 *memberikan pelukan hangat*' : type === 'kiss' ? '😘 *memberikan ciuman manis*' : '💕 *momen dekat & mesra*';
+      let targetName = '';
+      let bestDist = 4.5;
+      remotePeers.forEach(p => {
+        const d = Math.hypot(p.x - playerContainer.position.x, p.z - playerContainer.position.z);
+        if (d < bestDist) { bestDist = d; targetName = p.name; }
+      });
+      const verb = type === 'hug' ? '🫂 *memeluk' : type === 'kiss' ? '😘 *mencium' : '💕 *dekat mesra dengan';
+      const actTxt = targetName ? (verb + ' ' + targetName + '*') : (verb.replace('dengan', '') + ' hangat*');
       state.playerSpeech = actTxt;
       state.playerSpeechTimer = 4.2;
       appendChat('sys', state.playerName + ' ' + actTxt);
-      broadcastOnline({ type: 'chat', id: myPeerId, name: state.playerName, text: actTxt });
+      broadcastOnline({ type: 'emote', id: myPeerId, name: state.playerName, act: type, label: actTxt });
       showToast(type === 'hug' ? '🫂 Animasi Peluk aktif!' : type === 'kiss' ? '😘 Animasi Cium aktif!' : '💕 Animasi Mesra aktif!');
       return;
     }
@@ -3949,6 +3919,7 @@
   });
   document.getElementById('reset-vrm-player').addEventListener('click', () => {
     deleteSavedVrmSkin('player');
+    currentPlayerVrm = null;
     const r = createAnimeAvatar({ isNpc: false, hair: 0x26325b, top: 0x2b3656, bottom: 0x1d2336, accent: 0x58a6ff, eye: 0x1e3a5f });
     r.root.scale.setScalar(1.18);
     replaceRig(false, r);
@@ -4202,14 +4173,27 @@
     }
   }
 
-  // Real-time ONLINE Multi-Device Room Sync (PeerJS WebRTC P2P + BroadcastChannel fallback, max 10 players!)
+  // Real-time GLOBAL ONLINE Auto-Connect (Tanpa Room / Tanpa Server Sendiri — PeerJS WebRTC + Google STUN + Auto-Failover)
   const myPeerId = 'p_' + Math.random().toString(36).slice(2, 8);
   const remotePeers = new Map();
   let bc = null;
   let peerObj = null;
+  let currentPlayerVrm = null; // { name, data: ArrayBuffer }
+  const roomSkins = new Map(); // id -> { name, owner, data: ArrayBuffer|null }
   let isRoomHost = false;
   let hostConn = null;
-  const clientConns = new Map(); // host tracks connected friends
+  const clientConns = new Map();
+  const GLOBAL_WORLD_PREFIX = 'sakurarpg-global-world-v2-slot-';
+  const GLOBAL_ICE_CONFIG = {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' }
+    ]
+  };
+  let activeWorldSlot = 1;
+  let reconnectTimer = null;
+  let isPageClosing = false;
 
   function setP2pStatus(txt, isErr = false) {
     const el = document.getElementById('p2p-status');
@@ -4218,8 +4202,22 @@
     el.textContent = txt;
   }
 
-  function sanitizeRoomId(code) {
-    return 'sakurarphost-' + String(code || 'ID-SAKURA').toLowerCase().replace(/[^a-z0-9]/g, '');
+  function sendMyStateNow() {
+    const flag = (typeof REGION_ROSTER !== 'undefined' && REGION_ROSTER[state.region]) ? REGION_ROSTER[state.region].flag : '🌍';
+    broadcastOnline({
+      type: 'state',
+      id: myPeerId,
+      name: state.playerName,
+      flag,
+      map: state.map,
+      x: playerContainer.position.x,
+      y: playerContainer.position.y,
+      z: playerContainer.position.z,
+      ry: playerContainer.rotation.y,
+      act: state.interaction,
+      sit: !!state.sitting,
+      pose: state.interaction === 'custom' ? (state.keyframes[state.activeKf] || null) : null
+    });
   }
 
   function broadcastOnline(msg) {
@@ -4235,9 +4233,16 @@
 
   function handleIncomingRoomMsg(msg, fromConn) {
     if (!msg || msg.id === myPeerId) return;
-    // Host relays every friend's message to all other connected friends
+    if (msg.type === 'slot_full') {
+      if (activeWorldSlot < 5) {
+        activeWorldSlot += 1;
+        connectGlobalOnline(activeWorldSlot);
+      }
+      return;
+    }
+    // Host relays every player's message to all other connected players
     if (isRoomHost && fromConn) {
-      clientConns.forEach((c, cid) => {
+      clientConns.forEach(c => {
         if (c && c.open && c !== fromConn) {
           try { c.send(msg); } catch (_) {}
         }
@@ -4245,20 +4250,58 @@
     }
     if (msg.type === 'state') {
       if (!remotePeers.has(msg.id)) {
-        if (remotePeers.size >= 9) return; // Cap at 10 players total
+        if (remotePeers.size >= 9) return;
         const r = createAnimeAvatar({ isNpc: false, hair: 0x38bdf8, top: 0xf4f6ff, bottom: 0x334155, accent: 0x38bdf8, eye: 0x1e293b });
         r.root.scale.setScalar(1.16);
         scene.add(r.root);
         const lbl = document.createElement('div');
         lbl.className = 'float-tag';
         labelsLayer.appendChild(lbl);
-        remotePeers.set(msg.id, { name: msg.name, rig: r, label: lbl, x: msg.x, y: msg.y, z: msg.z, ry: msg.ry, lastSeen: performance.now() });
+        remotePeers.set(msg.id, { name: msg.name, flag: msg.flag || '🌍', map: msg.map || 'jakarta', rig: r, label: lbl, x: msg.x, y: msg.y, z: msg.z, ry: msg.ry, lastSeen: performance.now() });
         renderMabarList();
-        showToast(msg.name + ' bergabung ke room!');
+        showToast((msg.flag ? msg.flag + ' ' : '') + msg.name + ' ikut masuk!');
       }
       const p = remotePeers.get(msg.id);
-      p.name = msg.name; p.x = msg.x; p.y = msg.y; p.z = msg.z; p.ry = msg.ry;
+      p.name = msg.name;
+      if (msg.flag) p.flag = msg.flag;
+      if (msg.map) p.map = msg.map;
+      p.x = msg.x; p.y = msg.y; p.z = msg.z; p.ry = msg.ry;
+      p.act = msg.act || null;
+      p.sit = !!msg.sit;
+      p.pose = msg.pose || null;
       p.lastSeen = performance.now();
+    } else if (msg.type === 'emote') {
+      const p = remotePeers.get(msg.id);
+      if (p) {
+        p.act = msg.act || null;
+        p.pose = msg.pose || null;
+      }
+      if (msg.label) {
+        appendChat('sys', msg.name + ' ' + msg.label);
+      }
+    } else if (msg.type === 'skin_meta') {
+      const key = msg.skinId || (msg.id + '_' + msg.skinName);
+      roomSkins.set(key, { id: key, name: msg.skinName, owner: msg.name, ownerId: msg.id, size: msg.size || 0, data: null });
+      renderRoomSkins();
+      showToast('🧑‍🎤 ' + msg.name + ' membagikan skin: ' + msg.skinName);
+    } else if (msg.type === 'skin_chunk') {
+      const entry = roomSkins.get(msg.skinId);
+      if (entry) {
+        if (!entry._chunks) entry._chunks = new Array(msg.total);
+        entry._chunks[msg.idx] = msg.b64;
+        if (entry._chunks.filter(Boolean).length === msg.total) {
+          try {
+            const binStr = atob(entry._chunks.join(''));
+            const bytes = new Uint8Array(binStr.length);
+            for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+            entry.data = bytes.buffer;
+            entry._chunks = null;
+            saveVrmSkin('dl_' + entry.name, entry.name, entry.data);
+            renderRoomSkins();
+            showToast('💾 Skin "' + entry.name + '" otomatis tersimpan!');
+          } catch (_) {}
+        }
+      }
     } else if (msg.type === 'chat') {
       appendChat('sys', msg.name + ': ' + msg.text);
     } else if (msg.type === 'leave') {
@@ -4268,6 +4311,7 @@
   }
 
   function cleanupPeer() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     if (hostConn) { try { hostConn.close(); } catch (_) {} hostConn = null; }
     clientConns.forEach(c => { try { c.close(); } catch (_) {} });
     clientConns.clear();
@@ -4275,54 +4319,80 @@
     isRoomHost = false;
   }
 
-  function startOnlineP2P(roomCode, forceHost = false) {
+  function scheduleReconnect(delayMs) {
+    if (isPageClosing || reconnectTimer) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connectGlobalOnline(activeWorldSlot);
+    }, delayMs || (1400 + Math.random() * 1200));
+  }
+
+  function connectGlobalOnline(slot = 1) {
     cleanupPeer();
+    activeWorldSlot = slot;
+    if (!bc && typeof BroadcastChannel === 'function') {
+      bc = new BroadcastChannel('sakura_rp_global_world_v2');
+      bc.onmessage = (ev) => handleIncomingRoomMsg(ev.data, null);
+    }
     if (typeof Peer !== 'function') {
-      setP2pStatus('Mode lokal (tab sama) — PeerJS offline', true);
+      setP2pStatus('Mode lokal (tab sama) — koneksi internet/PeerJS tidak tersedia', true);
       return;
     }
-    const hostId = sanitizeRoomId(roomCode);
-    setP2pStatus('🟡 Menghubungkan online (' + roomCode + ')...');
+    const hostId = GLOBAL_WORLD_PREFIX + slot;
+    setP2pStatus('🟡 Menghubungkan ke dunia online...');
 
     const setupClient = () => {
       try {
-        peerObj = new Peer();
-        peerObj.on('open', () => {
-          const conn = peerObj.connect(hostId, { reliable: true });
+        const cPeer = new Peer({ config: GLOBAL_ICE_CONFIG });
+        peerObj = cPeer;
+        cPeer.on('open', () => {
+          const conn = cPeer.connect(hostId, { reliable: true });
           hostConn = conn;
           conn.on('open', () => {
             isRoomHost = false;
-            setP2pStatus('🟢 Online Terhubung ke Host (' + roomCode + ')');
-            showToast('🟢 Terhubung ke room online ' + roomCode + '!');
+            setP2pStatus('🟢 Online · Langsung terhubung ke semua pemain');
+            sendMyStateNow();
+            renderMabarList();
           });
           conn.on('data', (data) => handleIncomingRoomMsg(data, null));
           conn.on('close', () => {
-            setP2pStatus('⚠️ Terputus dari Host room', true);
+            setP2pStatus('🟡 Menyambung ulang otomatis...');
+            scheduleReconnect(1100 + Math.random() * 1200);
           });
           conn.on('error', () => {
-            setP2pStatus('⚠️ Gagal sambung ke Host room', true);
+            setP2pStatus('🟡 Menyambung ulang otomatis...');
+            scheduleReconnect(1500 + Math.random() * 1200);
           });
         });
-        peerObj.on('error', () => {
-          setP2pStatus('⚠️ Koneksi online gagal (cek internet)', true);
+        cPeer.on('error', () => {
+          setP2pStatus('🟡 Koneksi terganggu, mencoba lagi...', true);
+          scheduleReconnect(2200 + Math.random() * 1200);
         });
       } catch (_) {
-        setP2pStatus('⚠️ Mode lokal aktif', true);
+        scheduleReconnect(2500);
       }
     };
 
     try {
-      // Try to claim room as Host first; if ID is already taken, join automatically as Client!
-      const p = new Peer(hostId);
+      const p = new Peer(hostId, { config: GLOBAL_ICE_CONFIG });
       peerObj = p;
       p.on('open', () => {
         isRoomHost = true;
-        setP2pStatus('🟢 Online · Kamu Host (' + roomCode + ')');
+        setP2pStatus('🟢 Online · Langsung terhubung ke semua pemain');
+        sendMyStateNow();
+        renderMabarList();
       });
       p.on('connection', (conn) => {
-        if (clientConns.size >= 9) { try { conn.close(); } catch (_) {} return; }
+        if (clientConns.size >= 9) {
+          conn.on('open', () => {
+            try { conn.send({ type: 'slot_full' }); } catch (_) {}
+            setTimeout(() => { try { conn.close(); } catch (_) {} }, 150);
+          });
+          return;
+        }
         conn.on('open', () => {
           clientConns.set(conn.peer, conn);
+          sendMyStateNow();
         });
         conn.on('data', (data) => handleIncomingRoomMsg(data, conn));
         conn.on('close', () => {
@@ -4330,17 +4400,17 @@
         });
       });
       p.on('error', (err) => {
-        if (err && err.type === 'unavailable-id' && !forceHost) {
-          // Room host already exists online -> join as client seamlessly!
+        if (err && err.type === 'unavailable-id') {
           try { p.destroy(); } catch (_) {}
           peerObj = null;
           setupClient();
         } else {
-          setP2pStatus('⚠️ Koneksi online terganggu (mode tab lokal)', true);
+          setP2pStatus('🟡 Koneksi online terganggu, mencoba lagi...', true);
+          scheduleReconnect(2200 + Math.random() * 1200);
         }
       });
     } catch (_) {
-      setP2pStatus('⚠️ Mode lokal aktif', true);
+      scheduleReconnect(2500);
     }
   }
 
@@ -4361,89 +4431,143 @@
     document.getElementById('mabar-count-lbl').textContent = total + '/10';
     document.getElementById('mabar-modal-count').textContent = total;
     const box = document.getElementById('mabar-player-list');
-    let html = `<div>• <b>${info.flag} ${state.playerName}</b> (Kamu · Pemain Nyata)</div>`;
+    const myM = MAP_META[state.map] || MAP_META.jakarta;
+    let html = `<div>• <b>${info.flag} ${state.playerName}</b> (Kamu · ${myM.icon} ${myM.short})</div>`;
     remotePeers.forEach(p => {
-      html += `<div>• <b>${p.name}</b> (Pemain Nyata · Online)</div>`;
+      const pm = MAP_META[p.map || 'jakarta'] || MAP_META.jakarta;
+      html += `<div>• <b>${p.flag ? p.flag + ' ' : ''}${p.name}</b> <span style="opacity:0.75;font-size:10px;">· ${pm.icon} ${pm.short}</span></div>`;
     });
     if (remotePeers.size === 0) {
-      html += `<div style="opacity:0.72;font-size:10.5px;margin-top:4px;">Belum ada pemain lain di room ini. Buka file ini di tab browser lain dengan kode room <b>${state.roomCode}</b> untuk mabar lokal.</div>`;
+      html += `<div style="opacity:0.72;font-size:10.5px;margin-top:4px;">Belum ada pemain lain yang online saat ini. Siapa pun yang membuka game ini di HP Android atau browser mana pun akan langsung muncul &amp; bisa ketemu di sini!</div>`;
     }
     box.innerHTML = html;
   }
 
-  function joinRoom(code) {
-    state.roomCode = (code || 'ID-SAKURA').trim().toUpperCase();
-    if (bc) { try { bc.close(); } catch (_) {} }
-    remotePeers.forEach(p => { scene.remove(p.rig.root); p.label.remove(); });
-    remotePeers.clear();
-    if (typeof BroadcastChannel === 'function') {
-      bc = new BroadcastChannel('sakura_rp_room_' + state.roomCode);
-      bc.onmessage = (ev) => handleIncomingRoomMsg(ev.data, null);
+  function ensureGlobalOnline() {
+    if (!peerObj || peerObj.destroyed) {
+      connectGlobalOnline(activeWorldSlot);
     }
-    startOnlineP2P(state.roomCode, false);
     renderMabarList();
   }
 
-  document.getElementById('btn-open-mabar').addEventListener('click', () => { renderMabarList(); openModal('modal-mabar'); });
-  function updateUrlRoomParam(code) {
-    try {
-      const u = new URL(window.location.href);
-      u.searchParams.set('room', code);
-      window.history.replaceState({}, '', u.toString());
-    } catch (_) {}
+  function triggerDownloadVrm(name, buffer) {
+    if (!buffer) { showToast('Data skin belum tersedia.'); return; }
+    const blob = new Blob([buffer], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name.endsWith('.vrm') ? name : (name + '.vrm');
+    a.click();
+    showToast('⬇ Mengunduh: ' + a.download);
   }
 
-  document.getElementById('btn-create-room').addEventListener('click', () => {
-    const newCode = 'SKR-' + Math.floor(1000 + Math.random() * 8999);
-    document.getElementById('input-room-code').value = newCode;
-    state.playerName = document.getElementById('input-player-name').value.trim() || state.playerName;
-    joinRoom(newCode);
-    updateUrlRoomParam(newCode);
+  function renderRoomSkins() {
+    const box = document.getElementById('room-skin-list');
+    if (!box) return;
+    if (roomSkins.size === 0) {
+      box.innerHTML = 'Belum ada skin yang dibagikan / diunduh.';
+      return;
+    }
+    box.innerHTML = '';
+    roomSkins.forEach(sk => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,0.1);';
+      const info = document.createElement('div');
+      info.innerHTML = `<b>${sk.name}</b><br><span style="opacity:0.75;font-size:10px;">dari ${sk.owner}${sk.data ? ' · ✅ Tersimpan' : ' · ⏳ Mengunduh...'}</span>`;
+      const btns = document.createElement('div');
+      btns.style.cssText = 'display:flex;gap:4px;';
+      if (sk.data) {
+        const useB = document.createElement('button');
+        useB.className = 'btn-primary';
+        useB.style.cssText = 'width:auto;padding:5px 8px;font-size:10px;';
+        useB.textContent = 'Pakai';
+        useB.addEventListener('click', () => {
+          loadVrmFromFile(null, false, { name: sk.name, data: sk.data.slice(0) });
+          saveVrmSkin('player', sk.name, sk.data);
+          showToast('Memakai skin: ' + sk.name);
+        });
+        const dlB = document.createElement('button');
+        dlB.className = 'btn-secondary';
+        dlB.style.cssText = 'width:auto;padding:5px 8px;font-size:10px;';
+        dlB.textContent = '⬇';
+        dlB.addEventListener('click', () => triggerDownloadVrm(sk.name, sk.data));
+        btns.appendChild(useB);
+        btns.appendChild(dlB);
+      }
+      row.appendChild(info);
+      row.appendChild(btns);
+      box.appendChild(row);
+    });
+  }
+
+  document.getElementById('btn-dl-my-vrm').addEventListener('click', () => {
+    if (!currentPlayerVrm) { showToast('Belum ada skin VRM Player yang diupload.'); return; }
+    triggerDownloadVrm(currentPlayerVrm.name, currentPlayerVrm.data);
+  });
+
+  document.getElementById('btn-share-my-skin').addEventListener('click', () => {
+    if (!currentPlayerVrm) { showToast('Upload skin .vrm Player dulu sebelum berbagi!'); return; }
+    if (currentPlayerVrm.data.byteLength > 8 * 1024 * 1024) {
+      showToast('Skin > 8 MB terlalu besar untuk dikirim P2P. Pakai file lebih kecil ya!');
+      return;
+    }
+    const skinId = myPeerId + '_' + Date.now();
+    const bytes = new Uint8Array(currentPlayerVrm.data);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b64 = btoa(bin);
+    const chunkSize = 48000;
+    const total = Math.ceil(b64.length / chunkSize);
+    roomSkins.set(skinId, { id: skinId, name: currentPlayerVrm.name, owner: state.playerName, size: bytes.length, data: currentPlayerVrm.data.slice(0) });
+    renderRoomSkins();
+    broadcastOnline({ type: 'skin_meta', id: myPeerId, name: state.playerName, skinId, skinName: currentPlayerVrm.name, size: bytes.length });
+    for (let i = 0; i < total; i++) {
+      const part = b64.slice(i * chunkSize, (i + 1) * chunkSize);
+      setTimeout(() => {
+        broadcastOnline({ type: 'skin_chunk', id: myPeerId, skinId, idx: i, total, b64: part });
+      }, i * 35);
+    }
+    showToast('📤 Skin "' + currentPlayerVrm.name + '" dibagikan ke semua pemain!');
+  });
+
+  // Auto-lift Chat Drawer above mobile on-screen keyboard!
+  const chatInputEl = document.getElementById('chat-input');
+  function updateChatForKeyboard() {
+    if (!chatDrawer.classList.contains('open')) return;
+    if (window.visualViewport) {
+      const kbHeight = Math.max(0, window.innerHeight - window.visualViewport.height);
+      chatDrawer.style.bottom = (kbHeight > 80 ? kbHeight + 10 : 70) + 'px';
+    }
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', updateChatForKeyboard);
+    window.visualViewport.addEventListener('scroll', updateChatForKeyboard);
+  }
+  chatInputEl.addEventListener('focus', () => {
+    setTimeout(() => {
+      updateChatForKeyboard();
+      if (!window.visualViewport) chatDrawer.style.bottom = '240px';
+    }, 180);
+  });
+  chatInputEl.addEventListener('blur', () => {
+    setTimeout(() => { chatDrawer.style.bottom = '70px'; }, 120);
+  });
+
+  document.getElementById('btn-open-mabar').addEventListener('click', () => { renderMabarList(); openModal('modal-mabar'); });
+  document.getElementById('btn-save-online-name').addEventListener('click', () => {
+    const nm = (document.getElementById('input-player-name').value || '').trim() || 'Kamu';
+    state.playerName = nm;
+    state.ktp.name = nm;
+    saveKtp();
+    renderKtpUI();
+    renderMabarList();
+    sendMyStateNow();
     sfxHeart();
-    showToast('Room baru dibuat: ' + newCode);
+    showToast('Nama disimpan: ' + nm);
   });
-
-  document.getElementById('btn-join-room').addEventListener('click', () => {
-    state.playerName = document.getElementById('input-player-name').value.trim() || 'Kamu';
-    const c = (document.getElementById('input-room-code').value || 'ID-SAKURA').trim().toUpperCase();
-    joinRoom(c);
-    updateUrlRoomParam(c);
-    showToast('Masuk ke room: ' + state.roomCode);
+  document.getElementById('btn-reconnect-online').addEventListener('click', () => {
+    connectGlobalOnline(1);
+    showToast('↻ Menyambung ulang ke dunia online...');
   });
-
-  document.getElementById('btn-copy-room-link').addEventListener('click', () => {
-    let link = '';
-    try {
-      const u = new URL(window.location.href);
-      u.searchParams.set('room', state.roomCode);
-      link = u.toString();
-    } catch (_) {
-      link = '?room=' + state.roomCode;
-    }
-    const copyFallback = (txt) => {
-      const ta = document.createElement('textarea');
-      ta.value = txt;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); } catch (_) {}
-      ta.remove();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).catch(() => copyFallback(link));
-    } else {
-      copyFallback(link);
-    }
-    showToast('📋 Link room disalin! Kode: ' + state.roomCode);
-  });
-
-  // Auto-read ?room=KODE when opened with a shared link
-  try {
-    const urlRoom = new URL(window.location.href).searchParams.get('room');
-    if (urlRoom && urlRoom.trim()) {
-      state.roomCode = urlRoom.trim().toUpperCase();
-      document.getElementById('input-room-code').value = state.roomCode;
-    }
-  } catch (_) {}
 
   // Quick-chat phrase buttons
   document.querySelectorAll('.qchat').forEach(btn => {
@@ -4457,9 +4581,9 @@
     });
   });
   window.addEventListener('beforeunload', () => {
+    isPageClosing = true;
     broadcastOnline({ type: 'leave', id: myPeerId }); cleanupPeer();
   });
-  joinRoom(state.roomCode);
 
   /* =========================================================
      10. MAIN GAME LOOP
@@ -4711,12 +4835,7 @@
       else if (npcRig.torso) npcRig.torso.position.y += Math.abs(Math.cos(npcWalkPhase)) * 0.028 * npcWalkBlend;
     }
 
-    // Gentle wind sway on realistic sakura tree crowns + slow drifting daytime clouds
-    for (let i = 0; i < swayingCrowns.length; i++) {
-      const sc = swayingCrowns[i];
-      sc.grp.rotation.z = Math.sin(t * 0.85 + sc.phase) * 0.022;
-      sc.grp.rotation.x = Math.cos(t * 0.62 + sc.phase) * 0.014;
-    }
+    // Slow drifting clouds
     cloudGroup.position.x = Math.sin(t * 0.03) * 14;
     if (state.holdingHands && !state.interaction) {
       if (!playerRig.isVrm && playerRig.leftArm) { playerRig.leftArm.rotation.z = 0.18; playerRig.leftArm.rotation.x = -0.08; }
@@ -4811,7 +4930,7 @@
     }
 
     // Animate falling sakura petals
-    if (petalSystem) {
+    if (petalSystem && petalSystem.visible) {
       const attr = petalSystem.geometry.attributes.position;
       for (let i = 0; i < attr.count; i++) {
         let px = attr.getX(i) + petalVel[i].vx * dt;
@@ -4849,12 +4968,15 @@
 
 
 
-    // Sync local player state ONLINE (PeerJS WebRTC + BroadcastChannel, ~10Hz lightweight)
+    // Sync local player state + ACTIVE EMOTE / SIT / PRISMA POSE to ALL players online (~10Hz)!
     if (Math.floor(t * 10) !== Math.floor((t - dt) * 10)) {
       broadcastOnline({
-        type: 'state', id: myPeerId, name: state.playerName,
+        type: 'state', id: myPeerId, name: state.playerName, flag: (REGION_ROSTER[state.region] || REGION_ROSTER.ID).flag, map: state.map,
         x: playerContainer.position.x, y: playerContainer.position.y, z: playerContainer.position.z,
-        ry: playerContainer.rotation.y
+        ry: playerContainer.rotation.y,
+        act: state.interaction,
+        sit: state.sitting,
+        pose: state.interaction === 'custom' ? (state.keyframes[state.activeKf] || null) : null
       });
     }
     const nowMs = performance.now();
@@ -4862,8 +4984,36 @@
       if (nowMs - p.lastSeen > 5000) {
         scene.remove(p.rig.root); p.label.remove(); remotePeers.delete(id); renderMabarList(); return;
       }
+      const prevX = p.rig.root.position.x, prevZ = p.rig.root.position.z;
+      p.rig.root.visible = true;
       p.rig.root.position.lerp(new THREE.Vector3(p.x, p.y, p.z), 0.25);
+      const savedPos = p.rig.root.position.clone();
+      const rSpeed = Math.hypot(p.rig.root.position.x - prevX, p.rig.root.position.z - prevZ) / Math.max(dt, 0.001);
+      resetRigPose(p.rig);
+      p.rig.root.position.copy(savedPos);
       p.rig.root.rotation.y = dampAngle(p.rig.root.rotation.y, p.ry, 10, dt);
+      if (p.act === 'hug' || p.act === 'kiss' || p.act === 'intimate') {
+        addBoneRot(p.rig, 'leftArm', -1.1, 0, 0.3);
+        addBoneRot(p.rig, 'rightArm', -1.1, 0, -0.3);
+        addBoneRot(p.rig, 'torso', 0.14, 0, 0);
+      } else if (p.act === 'wave') {
+        addBoneRot(p.rig, 'rightArm', -1.9, 0, -0.2 + Math.sin(t * 10) * 0.3);
+      } else if (p.act === 'dance') {
+        addBoneRot(p.rig, 'leftArm', -0.5, 0, 0.65 + Math.sin(t * 6) * 0.4);
+        addBoneRot(p.rig, 'rightArm', -0.5, 0, -0.65 - Math.sin(t * 6) * 0.4);
+      } else if (p.act === 'custom' && p.pose) {
+        applyPoseToRig(p.rig, p.pose, t);
+      } else if (p.sit) {
+        addBoneRot(p.rig, 'leftLeg', -1.42, 0, 0);
+        addBoneRot(p.rig, 'rightLeg', -1.42, 0, 0);
+        if (p.rig.torso) p.rig.torso.position.y = 0.62;
+      } else if (rSpeed > 0.25) {
+        const rSw = Math.sin(t * 9) * 0.48;
+        if (p.rig.leftLeg) p.rig.leftLeg.rotation.x = rSw;
+        if (p.rig.rightLeg) p.rig.rightLeg.rotation.x = -rSw;
+        if (p.rig.leftArm) p.rig.leftArm.rotation.x = -rSw * 0.55;
+        if (p.rig.rightArm) p.rig.rightArm.rotation.x = rSw * 0.55;
+      }
       updateOverheadTag(p.label, { position: p.rig.root.position }, p.name, '', true);
     });
 
@@ -5014,19 +5164,19 @@
   document.getElementById('btn-lobby-flag').addEventListener('click', () => {
     const nextIdx = (regKeys.indexOf(state.region) + 1) % regKeys.length;
     state.region = regKeys[nextIdx];
-    state.roomCode = state.region + '-SAKURA';
-    document.getElementById('input-room-code').value = state.roomCode;
-    joinRoom(state.roomCode);
     renderKtpUI();
+    renderMabarList();
+    sendMyStateNow();
     sfxClick();
-    showToast('Server: ' + REGION_ROSTER[state.region].flag + ' ' + REGION_ROSTER[state.region].label);
+    showToast('Bendera: ' + REGION_ROSTER[state.region].flag + ' ' + REGION_ROSTER[state.region].label);
   });
   document.getElementById('btn-lobby-profile').addEventListener('click', () => { renderKtpUI(); openModal('modal-ktp'); });
   document.getElementById('btn-lobby-ktp').addEventListener('click', () => { renderKtpUI(); openModal('modal-ktp'); });
   document.getElementById('btn-play-game').addEventListener('click', () => {
     document.body.classList.remove('in-lobby');
     document.getElementById('lobby-screen').classList.add('hidden');
-    joinRoom(state.roomCode);
+    ensureGlobalOnline();
+    sendMyStateNow();
     ensureAudio();
     sfxHeart();
     showToast('Selamat datang, ' + state.playerName + ' (' + state.ktp.age + ' th)!');
@@ -5057,7 +5207,7 @@
     // Restore saved position, weather, armDrop slider & UI
     if (pendingLoadedPos) {
       if (Array.isArray(pendingLoadedPos.p)) {
-        playerContainer.position.set(pendingLoadedPos.p[0] || 0, pendingLoadedPos.p[1] || 0, pendingLoadedPos.p[2] || 12);
+        playerContainer.position.set(pendingLoadedPos.p[0] || 0, pendingLoadedPos.p[1] || 0, pendingLoadedPos.p[2] || 21);
         playerContainer.rotation.y = pendingLoadedPos.p[3] || 0;
       }
       if (Array.isArray(pendingLoadedPos.n)) {
@@ -5066,6 +5216,7 @@
       }
     }
     if (state.weather) {
+      applyMap();
       applyWeather(state.weather);
       document.getElementById('sel-weather').value = state.weather;
     }
@@ -5078,8 +5229,8 @@
     renderKtpUI();
     updateHUD();
     renderEmoteGrid();
-    joinRoom(state.roomCode);
-    appendChat('sys', '🌸 Selamat datang di Sakura Sunny RP! Mode RP & ngobrol bebas dengan pemain di room.');
+    connectGlobalOnline(1);
+    appendChat('sys', '🌸 Selamat datang di Sakura Sunny RP! Semua pemain online otomatis ketemu di sini.');
     animate();
 
     // Auto-restore saved VRM skins from IndexedDB!
