@@ -6,6 +6,7 @@
 <title>Sakura Sunny RP — VRM Anime Game</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
@@ -1705,8 +1706,8 @@
     </div>
     <div class="modal-body">
       <div class="info-box">
-        <b>Mode Mabar Browser (BroadcastChannel):</b> sinkron posisi &amp; chat real-time hingga <b>10 pemain</b> antar tab/jendela browser di perangkat yang sama.<br>
-        <i>Catatan:</i> untuk mabar online lintas HP/jaringan internet, file web ini membutuhkan server online terpisah (misal WebSocket / Firebase).
+        <b>Mode Mabar Online (PeerJS WebRTC · Tanpa Server Sendiri):</b> sekarang bisa mabar &amp; chat <b>lintas HP/jaringan internet</b> hingga <b>10 pemain</b> cukup lewat link <code>?room=KODE</code> atau kode room yang sama!<br>
+        <div id="p2p-status" class="status-pill" style="margin-top:6px;">Menyiapkan koneksi online...</div>
       </div>
       <div class="field">
         <label><span>Nama Kamu di Room</span></label>
@@ -2910,7 +2911,7 @@
         model.updateMatrixWorld(true);
 
         const normName = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const wanted = ['head', 'spine', 'upperChest', 'chest', 'hips', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg'];
+        const wanted = ['head', 'spine', 'upperChest', 'chest', 'hips', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftFoot', 'rightFoot'];
         const normMap = {};
         wanted.forEach(k => {
           if (boneMap[k]) normMap[k] = normName(boneMap[k]);
@@ -2930,7 +2931,9 @@
           leftUpperLeg: ['jbiplupperleg', 'leftupperleg', 'upperlegl', 'lupperleg', 'thighl', 'leftthigh', 'mixamorigleftupleg'],
           rightUpperLeg: ['jbiprupperleg', 'rightupperleg', 'upperlegr', 'rupperleg', 'thighr', 'rightthigh', 'mixamorigrightupleg'],
           leftLowerLeg: ['jbipllowerleg', 'leftlowerleg', 'lowerlegl', 'llowerleg', 'calfl', 'shinl', 'mixamorigleftleg'],
-          rightLowerLeg: ['jbiprlowerleg', 'rightlowerleg', 'lowerlegr', 'rlowerleg', 'calfr', 'shinr', 'mixamorigrightleg']
+          rightLowerLeg: ['jbiprlowerleg', 'rightlowerleg', 'lowerlegr', 'rlowerleg', 'calfr', 'shinr', 'mixamorigrightleg'],
+          leftFoot: ['jbiplfoot', 'leftfoot', 'footl', 'lfoot', 'mixamorigleftfoot'],
+          rightFoot: ['jbiprfoot', 'rightfoot', 'footr', 'rfoot', 'mixamorigrightfoot']
         };
 
         const vrmBones = {};
@@ -3015,7 +3018,9 @@
           leftKnee: vrmBones.leftLowerLeg || null,
           rightKnee: vrmBones.rightLowerLeg || null,
           leftElbow: vrmBones.leftLowerArm || null,
-          rightElbow: vrmBones.rightLowerArm || null
+          rightElbow: vrmBones.rightLowerArm || null,
+          leftFoot: vrmBones.leftFoot || null,
+          rightFoot: vrmBones.rightFoot || null
         };
         Object.keys(boneRefs).forEach(k => {
           if (boneRefs[k]) restQuats[k] = boneRefs[k].quaternion.clone();
@@ -3080,7 +3085,9 @@
           leftKnee: boneRefs.leftKnee,
           rightKnee: boneRefs.rightKnee,
           leftElbow: boneRefs.leftElbow,
-          rightElbow: boneRefs.rightElbow
+          rightElbow: boneRefs.rightElbow,
+          leftFoot: boneRefs.leftFoot,
+          rightFoot: boneRefs.rightFoot
         });
         statusEl.className = coreCount >= 4 ? 'status-pill' : 'status-pill err';
         statusEl.textContent = 'Aktif VRM: ' + file.name + ' (' + coreCount + '/6 tulang)';
@@ -3316,7 +3323,7 @@
       state.playerSpeech = actTxt;
       state.playerSpeechTimer = 4.2;
       appendChat('sys', state.playerName + ' ' + actTxt);
-      if (bc) bc.postMessage({ type: 'chat', id: myPeerId, name: state.playerName, text: actTxt });
+      broadcastOnline({ type: 'chat', id: myPeerId, name: state.playerName, text: actTxt });
       showToast(type === 'hug' ? '🫂 Animasi Peluk aktif!' : type === 'kiss' ? '😘 Animasi Cium aktif!' : '💕 Animasi Mesra aktif!');
       return;
     }
@@ -3468,6 +3475,31 @@
       }
       grid.appendChild(tile);
     });
+  }
+
+  // TRUE character-space arm swing helper: fixes VRM T-pose lowered-arm axis twist!
+  // Swings arms genuinely FORWARD & BACKWARD along the character's horizontal axis!
+  const _axisX = new THREE.Vector3(1, 0, 0);
+  const _axisZ = new THREE.Vector3(0, 0, 1);
+  function addCharSpaceArmSwing(rig, boneKey, forwardAngle, outwardAngle) {
+    const b = rig[boneKey];
+    if (!b) return;
+    if (!rig.isVrm) {
+      b.rotation.x += forwardAngle;
+      b.rotation.z += outwardAngle;
+      return;
+    }
+    const parentWorldQ = new THREE.Quaternion();
+    if (b.parent) b.parent.getWorldQuaternion(parentWorldQ);
+    const charWorldQ = new THREE.Quaternion();
+    rig.root.getWorldQuaternion(charWorldQ);
+    const qSwingX = new THREE.Quaternion().setFromAxisAngle(_axisX.clone().applyQuaternion(charWorldQ), forwardAngle);
+    const qFlareZ = new THREE.Quaternion().setFromAxisAngle(_axisZ.clone().applyQuaternion(charWorldQ), outwardAngle);
+    const worldDelta = qFlareZ.multiply(qSwingX);
+    const boneWorldQ = new THREE.Quaternion();
+    b.getWorldQuaternion(boneWorldQ);
+    const nextWorldQ = worldDelta.multiply(boneWorldQ);
+    b.quaternion.copy(parentWorldQ.invert().multiply(nextWorldQ));
   }
 
   // Safe relative bone rotation helper (works seamlessly on BOTH VRM restQuats & built-in anime rigs!)
@@ -4075,7 +4107,7 @@
     if (!txt) return;
     inp.value = '';
     appendChat('user', state.playerName + ': ' + txt);
-    if (bc) bc.postMessage({ type: 'chat', id: myPeerId, name: state.playerName, text: txt });
+    broadcastOnline({ type: 'chat', id: myPeerId, name: state.playerName, text: txt });
     state.playerSpeech = txt;
     state.playerSpeechTimer = 4.2;
     // Pure RP chat mode: broadcast to real players in room (no NPC Hana bot reply)
@@ -4170,10 +4202,147 @@
     }
   }
 
-  // Real-time Multi-Tab Room Sync (up to 10 players via BroadcastChannel)
+  // Real-time ONLINE Multi-Device Room Sync (PeerJS WebRTC P2P + BroadcastChannel fallback, max 10 players!)
   const myPeerId = 'p_' + Math.random().toString(36).slice(2, 8);
   const remotePeers = new Map();
   let bc = null;
+  let peerObj = null;
+  let isRoomHost = false;
+  let hostConn = null;
+  const clientConns = new Map(); // host tracks connected friends
+
+  function setP2pStatus(txt, isErr = false) {
+    const el = document.getElementById('p2p-status');
+    if (!el) return;
+    el.className = isErr ? 'status-pill err' : 'status-pill';
+    el.textContent = txt;
+  }
+
+  function sanitizeRoomId(code) {
+    return 'sakurarphost-' + String(code || 'ID-SAKURA').toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  function broadcastOnline(msg) {
+    if (bc) { try { bc.postMessage(msg); } catch (_) {} }
+    if (isRoomHost) {
+      clientConns.forEach(c => {
+        if (c && c.open) { try { c.send(msg); } catch (_) {} }
+      });
+    } else if (hostConn && hostConn.open) {
+      try { hostConn.send(msg); } catch (_) {}
+    }
+  }
+
+  function handleIncomingRoomMsg(msg, fromConn) {
+    if (!msg || msg.id === myPeerId) return;
+    // Host relays every friend's message to all other connected friends
+    if (isRoomHost && fromConn) {
+      clientConns.forEach((c, cid) => {
+        if (c && c.open && c !== fromConn) {
+          try { c.send(msg); } catch (_) {}
+        }
+      });
+    }
+    if (msg.type === 'state') {
+      if (!remotePeers.has(msg.id)) {
+        if (remotePeers.size >= 9) return; // Cap at 10 players total
+        const r = createAnimeAvatar({ isNpc: false, hair: 0x38bdf8, top: 0xf4f6ff, bottom: 0x334155, accent: 0x38bdf8, eye: 0x1e293b });
+        r.root.scale.setScalar(1.16);
+        scene.add(r.root);
+        const lbl = document.createElement('div');
+        lbl.className = 'float-tag';
+        labelsLayer.appendChild(lbl);
+        remotePeers.set(msg.id, { name: msg.name, rig: r, label: lbl, x: msg.x, y: msg.y, z: msg.z, ry: msg.ry, lastSeen: performance.now() });
+        renderMabarList();
+        showToast(msg.name + ' bergabung ke room!');
+      }
+      const p = remotePeers.get(msg.id);
+      p.name = msg.name; p.x = msg.x; p.y = msg.y; p.z = msg.z; p.ry = msg.ry;
+      p.lastSeen = performance.now();
+    } else if (msg.type === 'chat') {
+      appendChat('sys', msg.name + ': ' + msg.text);
+    } else if (msg.type === 'leave') {
+      const p = remotePeers.get(msg.id);
+      if (p) { scene.remove(p.rig.root); p.label.remove(); remotePeers.delete(msg.id); renderMabarList(); }
+    }
+  }
+
+  function cleanupPeer() {
+    if (hostConn) { try { hostConn.close(); } catch (_) {} hostConn = null; }
+    clientConns.forEach(c => { try { c.close(); } catch (_) {} });
+    clientConns.clear();
+    if (peerObj) { try { peerObj.destroy(); } catch (_) {} peerObj = null; }
+    isRoomHost = false;
+  }
+
+  function startOnlineP2P(roomCode, forceHost = false) {
+    cleanupPeer();
+    if (typeof Peer !== 'function') {
+      setP2pStatus('Mode lokal (tab sama) — PeerJS offline', true);
+      return;
+    }
+    const hostId = sanitizeRoomId(roomCode);
+    setP2pStatus('🟡 Menghubungkan online (' + roomCode + ')...');
+
+    const setupClient = () => {
+      try {
+        peerObj = new Peer();
+        peerObj.on('open', () => {
+          const conn = peerObj.connect(hostId, { reliable: true });
+          hostConn = conn;
+          conn.on('open', () => {
+            isRoomHost = false;
+            setP2pStatus('🟢 Online Terhubung ke Host (' + roomCode + ')');
+            showToast('🟢 Terhubung ke room online ' + roomCode + '!');
+          });
+          conn.on('data', (data) => handleIncomingRoomMsg(data, null));
+          conn.on('close', () => {
+            setP2pStatus('⚠️ Terputus dari Host room', true);
+          });
+          conn.on('error', () => {
+            setP2pStatus('⚠️ Gagal sambung ke Host room', true);
+          });
+        });
+        peerObj.on('error', () => {
+          setP2pStatus('⚠️ Koneksi online gagal (cek internet)', true);
+        });
+      } catch (_) {
+        setP2pStatus('⚠️ Mode lokal aktif', true);
+      }
+    };
+
+    try {
+      // Try to claim room as Host first; if ID is already taken, join automatically as Client!
+      const p = new Peer(hostId);
+      peerObj = p;
+      p.on('open', () => {
+        isRoomHost = true;
+        setP2pStatus('🟢 Online · Kamu Host (' + roomCode + ')');
+      });
+      p.on('connection', (conn) => {
+        if (clientConns.size >= 9) { try { conn.close(); } catch (_) {} return; }
+        conn.on('open', () => {
+          clientConns.set(conn.peer, conn);
+        });
+        conn.on('data', (data) => handleIncomingRoomMsg(data, conn));
+        conn.on('close', () => {
+          clientConns.delete(conn.peer);
+        });
+      });
+      p.on('error', (err) => {
+        if (err && err.type === 'unavailable-id' && !forceHost) {
+          // Room host already exists online -> join as client seamlessly!
+          try { p.destroy(); } catch (_) {}
+          peerObj = null;
+          setupClient();
+        } else {
+          setP2pStatus('⚠️ Koneksi online terganggu (mode tab lokal)', true);
+        }
+      });
+    } catch (_) {
+      setP2pStatus('⚠️ Mode lokal aktif', true);
+    }
+  }
 
   const REGION_ROSTER = {
     ID: { flag: '🇮🇩', label: 'Indonesia' },
@@ -4194,7 +4363,7 @@
     const box = document.getElementById('mabar-player-list');
     let html = `<div>• <b>${info.flag} ${state.playerName}</b> (Kamu · Pemain Nyata)</div>`;
     remotePeers.forEach(p => {
-      html += `<div>• <b>${p.name}</b> (Pemain Nyata · Tab Terhubung)</div>`;
+      html += `<div>• <b>${p.name}</b> (Pemain Nyata · Online)</div>`;
     });
     if (remotePeers.size === 0) {
       html += `<div style="opacity:0.72;font-size:10.5px;margin-top:4px;">Belum ada pemain lain di room ini. Buka file ini di tab browser lain dengan kode room <b>${state.roomCode}</b> untuk mabar lokal.</div>`;
@@ -4203,41 +4372,15 @@
   }
 
   function joinRoom(code) {
-    state.roomCode = (code || 'SAKURA-01').trim().toUpperCase();
+    state.roomCode = (code || 'ID-SAKURA').trim().toUpperCase();
     if (bc) { try { bc.close(); } catch (_) {} }
     remotePeers.forEach(p => { scene.remove(p.rig.root); p.label.remove(); });
     remotePeers.clear();
-    if (typeof BroadcastChannel !== 'function') {
-      renderMabarList();
-      return;
+    if (typeof BroadcastChannel === 'function') {
+      bc = new BroadcastChannel('sakura_rp_room_' + state.roomCode);
+      bc.onmessage = (ev) => handleIncomingRoomMsg(ev.data, null);
     }
-    bc = new BroadcastChannel('sakura_rp_room_' + state.roomCode);
-    bc.onmessage = (ev) => {
-      const msg = ev.data;
-      if (!msg || msg.id === myPeerId) return;
-      if (msg.type === 'state') {
-        if (!remotePeers.has(msg.id)) {
-          if (remotePeers.size >= 9) return; // Cap at 10 players total
-          const r = createAnimeAvatar({ isNpc: false, hair: 0x38bdf8, top: 0xf4f6ff, bottom: 0x334155, accent: 0x38bdf8, eye: 0x1e293b });
-          r.root.scale.setScalar(1.16);
-          scene.add(r.root);
-          const lbl = document.createElement('div');
-          lbl.className = 'float-tag';
-          labelsLayer.appendChild(lbl);
-          remotePeers.set(msg.id, { name: msg.name, rig: r, label: lbl, x: msg.x, y: msg.y, z: msg.z, ry: msg.ry, lastSeen: performance.now() });
-          renderMabarList();
-          showToast(msg.name + ' bergabung ke room!');
-        }
-        const p = remotePeers.get(msg.id);
-        p.name = msg.name; p.x = msg.x; p.y = msg.y; p.z = msg.z; p.ry = msg.ry;
-        p.lastSeen = performance.now();
-      } else if (msg.type === 'chat') {
-        appendChat('sys', msg.name + ': ' + msg.text);
-      } else if (msg.type === 'leave') {
-        const p = remotePeers.get(msg.id);
-        if (p) { scene.remove(p.rig.root); p.label.remove(); remotePeers.delete(msg.id); renderMabarList(); }
-      }
-    };
+    startOnlineP2P(state.roomCode, false);
     renderMabarList();
   }
 
@@ -4309,12 +4452,12 @@
       appendChat('user', state.playerName + ': ' + txt);
       state.playerSpeech = txt;
       state.playerSpeechTimer = 4.2;
-      if (bc) bc.postMessage({ type: 'chat', id: myPeerId, name: state.playerName, text: txt });
+      broadcastOnline({ type: 'chat', id: myPeerId, name: state.playerName, text: txt });
       sfxChat();
     });
   });
   window.addEventListener('beforeunload', () => {
-    if (bc) { try { bc.postMessage({ type: 'leave', id: myPeerId }); } catch (_) {} }
+    broadcastOnline({ type: 'leave', id: myPeerId }); cleanupPeer();
   });
   joinRoom(state.roomCode);
 
@@ -4327,6 +4470,7 @@
   // Smooth damped movement state (zero jitter / zero snap-back!)
   let velX = 0, velZ = 0;
   let walkPhase = 0;
+  let walkBlend = 0;
   let npcWalkBlend = 0;
   let npcWalkPhase = 0;
   // Real-time elastic spring physics for arms/hands when moving & turning!
@@ -4470,8 +4614,8 @@
     if (!playerRig.isVrm) playerRig.torso.position.y = 0.92 + breathe;
     if (!npcRig.isVrm) npcRig.torso.position.y = 0.92 + Math.sin(t * 2.2 + 1) * 0.022;
     if (!moving && !state.interaction) {
-      addBoneRot(playerRig, 'leftArm', armIdleSw * 0.55, 0, 0.04 + Math.abs(shoulderWave));
-      addBoneRot(playerRig, 'rightArm', -armIdleSw * 0.55, 0, -0.04 - Math.abs(shoulderWave));
+      addCharSpaceArmSwing(playerRig, 'leftArm', armIdleSw * 0.85, 0.08 + Math.abs(shoulderWave));
+      addCharSpaceArmSwing(playerRig, 'rightArm', -armIdleSw * 0.85, -0.08 - Math.abs(shoulderWave));
       addBoneRot(playerRig, 'head', Math.sin(t * 1.2) * 0.045, Math.sin(t * 0.72) * 0.07, Math.sin(t * 0.9) * 0.02);
       addBoneRot(playerRig, 'torso', Math.sin(t * 2.2) * 0.024, Math.sin(t * 0.8) * 0.025, 0);
     }
@@ -4484,29 +4628,75 @@
       addBoneRot(npcRig, 'torso', Math.sin(t * 2.2 + 1.0) * 0.024, Math.sin(t * 0.75 + 1) * 0.03, 0);
     }
 
-    if (moving) {
-      const speedNorm = Math.min(1.35, speed / 4.2);
-      const isRun = speed > 5.4;
-      walkPhase += dt * (5.4 + speed * 1.3);
-      const sw = Math.sin(walkPhase) * (0.54 * speedNorm);
-      const legWave = Math.cos(walkPhase);
-      // Natural human legs & knees
-      addBoneRot(playerRig, 'leftLeg', sw, 0, 0);
-      addBoneRot(playerRig, 'rightLeg', -sw, 0, 0);
-      addBoneRot(playerRig, 'leftKnee', Math.max(0, -sw) * 0.68, 0, 0);
-      addBoneRot(playerRig, 'rightKnee', Math.max(0, sw) * 0.68, 0, 0);
-      // Fluid, loose human-like opposite arm swing + soft bent elbows + shoulder sway
-      const armAmp = isRun ? 0.72 : 0.56;
-      addBoneRot(playerRig, 'leftArm', -sw * armAmp, 0, 0.05 + Math.abs(legWave) * 0.045);
-      addBoneRot(playerRig, 'rightArm', sw * armAmp, 0, -0.05 - Math.abs(legWave) * 0.045);
-      const elbowBase = isRun ? -0.58 : -0.26;
-      addBoneRot(playerRig, 'leftElbow', elbowBase - Math.max(0, -sw) * 0.28, 0, 0);
-      addBoneRot(playerRig, 'rightElbow', elbowBase - Math.max(0, sw) * 0.28, 0, 0);
-      // Subtle counter-twisting torso + gentle forward lean + soft bounce
-      addBoneRot(playerRig, 'torso', isRun ? 0.14 : 0.045, sw * 0.16, Math.sin(walkPhase) * 0.025);
-      addBoneRot(playerRig, 'head', isRun ? -0.06 : -0.02, -sw * 0.1, 0);
-      if (playerRig.isVrm) playerRig.root.position.y = Math.abs(legWave) * (isRun ? 0.065 : 0.038) * Math.min(1, speedNorm);
-      else if (playerRig.torso) playerRig.torso.position.y += Math.abs(legWave) * (isRun ? 0.065 : 0.038) * Math.min(1, speedNorm);
+    // Smooth biomechanical gait blend (zero snap when starting or stopping!)
+    const targetWalkBlend = moving ? Math.min(1, speed / 2.4) : 0;
+    walkBlend += (targetWalkBlend - walkBlend) * (1 - Math.exp(-11 * dt));
+
+    if (walkBlend > 0.015 && !state.sitting) {
+      const runAmt = Math.max(0, Math.min(1, (speed - 4.4) / 3.2));
+      const freq = 5.6 + speed * 1.18;
+      walkPhase += dt * freq;
+
+      const ph = walkPhase;
+      const phLag = ph - 0.58; // natural forearm & knee lag
+      const s = Math.sin(ph);
+      const c = Math.cos(ph);
+      const sLag = Math.sin(phLag);
+      const s2 = Math.sin(ph * 2); // double-frequency hip bob!
+      const b = walkBlend;
+
+      // 1) Legs in character space (accurate heel-strike & push-off stride)
+      const legAmp = (0.52 + runAmt * 0.34) * b;
+      const lLegAng = s * legAmp;
+      const rLegAng = -s * legAmp;
+      const legSign = playerRig.isVrm ? (playerRig.legFwdSign || 1) : -1;
+      addCharSpaceArmSwing(playerRig, 'leftLeg', -legSign * lLegAng, 0.025 * b);
+      addCharSpaceArmSwing(playerRig, 'rightLeg', -legSign * rLegAng, -0.025 * b);
+
+      // 2) Phase-accurate Knee Flexion (deep bend on passing swing leg, soft cushion on stance!)
+      const lPass = Math.max(0, -sLag);
+      const rPass = Math.max(0, sLag);
+      const kneeAmp = (0.82 + runAmt * 0.42) * b;
+      const lCushion = Math.max(0, s) * 0.14 * b;
+      const rCushion = Math.max(0, -s) * 0.14 * b;
+      addCharSpaceArmSwing(playerRig, 'leftKnee', legSign * (lPass * kneeAmp + lCushion), 0);
+      addCharSpaceArmSwing(playerRig, 'rightKnee', legSign * (rPass * kneeAmp + rCushion), 0);
+
+      // 3) Realistic Ankle / Foot Roll (toes lift on swing, push off behind)
+      const footAmp = (0.28 + runAmt * 0.16) * b;
+      addCharSpaceArmSwing(playerRig, 'leftFoot', -legSign * (-c * footAmp * 0.7 - lPass * 0.18), 0);
+      addCharSpaceArmSwing(playerRig, 'rightFoot', -legSign * (c * footAmp * 0.7 - rPass * 0.18), 0);
+
+      // 4) Opposite Natural Arm Swing with Delayed Elbow Whip (TRUE human gait!)
+      const armAmp = (0.68 + runAmt * 0.34) * b;
+      const armFlare = (0.11 + runAmt * 0.06) * b + Math.abs(c) * 0.045 * b;
+      addCharSpaceArmSwing(playerRig, 'leftArm', -s * armAmp, armFlare);
+      addCharSpaceArmSwing(playerRig, 'rightArm', s * armAmp, -armFlare);
+      const elbBase = (0.22 + runAmt * 0.48) * b;
+      const lElbWhip = Math.max(0, -sLag) * (0.34 + runAmt * 0.25) * b;
+      const rElbWhip = Math.max(0, sLag) * (0.34 + runAmt * 0.25) * b;
+      addCharSpaceArmSwing(playerRig, 'leftElbow', -(elbBase + lElbWhip), 0);
+      addCharSpaceArmSwing(playerRig, 'rightElbow', -(elbBase + rElbWhip), 0);
+
+      // 5) Lateral Weight Shift + Torso Counter-Twist + Forward Lean + Stabilized Head!
+      const leanX = (0.045 + runAmt * 0.13) * b;
+      const twistY = s * (0.16 + runAmt * 0.06) * b;
+      const swayZ = s * (0.042 + runAmt * 0.02) * b;
+      addBoneRot(playerRig, 'torso', leanX, twistY, swayZ);
+      addBoneRot(playerRig, 'head', -leanX * 0.55 + s2 * 0.022 * b, -twistY * 0.65, -swayZ * 0.5);
+
+      // 6) Realistic Center-of-Mass Vertical Bob & Subtle Side Weight Shift
+      const bobY = (Math.abs(c) * (0.042 + runAmt * 0.042) - 0.012) * b;
+      const shiftX = s * 0.028 * b;
+      if (playerRig.isVrm) {
+        playerRig.root.position.y = Math.max(0, bobY);
+        playerRig.root.position.x = shiftX;
+      } else if (playerRig.torso) {
+        playerRig.torso.position.y += bobY;
+        playerRig.torso.position.x = shiftX;
+      }
+    } else if (!playerRig.isVrm && playerRig.torso) {
+      playerRig.torso.position.x = 0;
     }
     if (npcWalkBlend > 0.05) {
       npcWalkPhase += dt * 7.6;
@@ -4551,8 +4741,8 @@
     armPhys.lx += armPhys.vlx * dt; armPhys.rx += armPhys.vrx * dt;
     armPhys.lz += armPhys.vlz * dt; armPhys.rz += armPhys.vrz * dt;
     if (!state.interaction) {
-      addBoneRot(playerRig, 'leftArm', armPhys.lx, 0, armPhys.lz);
-      addBoneRot(playerRig, 'rightArm', armPhys.rx, 0, armPhys.rz);
+      addCharSpaceArmSwing(playerRig, 'leftArm', armPhys.lx, armPhys.lz);
+      addCharSpaceArmSwing(playerRig, 'rightArm', armPhys.rx, armPhys.rz);
     }
 
     if (state.sitting) {
@@ -4659,9 +4849,9 @@
 
 
 
-    // Sync local player state to BroadcastChannel room (~12Hz lightweight)
-    if (bc && Math.floor(t * 12) !== Math.floor((t - dt) * 12)) {
-      bc.postMessage({
+    // Sync local player state ONLINE (PeerJS WebRTC + BroadcastChannel, ~10Hz lightweight)
+    if (Math.floor(t * 10) !== Math.floor((t - dt) * 10)) {
+      broadcastOnline({
         type: 'state', id: myPeerId, name: state.playerName,
         x: playerContainer.position.x, y: playerContainer.position.y, z: playerContainer.position.z,
         ry: playerContainer.rotation.y
